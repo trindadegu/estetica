@@ -1,203 +1,279 @@
-// ========================================
-// ADMIN.JS - VERSÃO CORRIGIDA E COMPLETA
-// ========================================
+// Vida Espaço Estética — painel administrativo.
+//
+// Autenticação real com Supabase Auth (e-mail e senha do usuário admin,
+// criados no painel do Supabase). NÃO existe senha neste arquivo.
+// A listagem e a exclusão só funcionam para usuário autenticado que
+// esteja na tabela `admin_users`; quem garante isso no banco são as
+// políticas RLS em supabase/schema.sql, não este JavaScript.
+//
+// Todos os dados vindos do banco são renderizados com textContent,
+// nunca com innerHTML, para evitar XSS a partir do nome/mensagem
+// digitados por clientes no formulário público.
 
-// 1. SEGURANÇA (ATENÇÃO: senha hardcoded no front-end NÃO é segura para produção.
-// Considere usar autenticação real em um ambiente público.)
-const SENHA_CORRETA = "admin123";
-let tentativas = 0;
-const MAX_TENTATIVAS = 3;
+const CONFIG = window.APP_CONFIG || {};
+const MODO_DEMO =
+  !CONFIG.supabaseUrl ||
+  CONFIG.supabaseUrl.includes("SEU-PROJETO") ||
+  !CONFIG.supabaseAnonKey ||
+  CONFIG.supabaseAnonKey.includes("SUA-CHAVE");
 
-function verificarSenha() {
-    if (sessionStorage.getItem('adminLogado') === 'true') return true;
-
-    if (tentativas >= MAX_TENTATIVAS) {
-        alert("Muitas tentativas erradas. Redirecionando...");
-        window.location.href = "index.html";
-        return false;
-    }
-    
-    const senhaDigitada = prompt(`Digite a senha de administrador:`);
-    
-    if (!senhaDigitada) {
-        window.location.href = "index.html";
-        return false;
-    }
-    
-    if (senhaDigitada === SENHA_CORRETA) {
-        sessionStorage.setItem('adminLogado', 'true');
-        return true;
-    } else {
-        tentativas++;
-        alert("Senha incorreta!");
-        return verificarSenha();
-    }
+let supabaseClient = null;
+if (!MODO_DEMO && window.supabase) {
+  supabaseClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
 }
 
-if (!verificarSenha()) {
-    throw new Error("Acesso negado");
-}
-
-// 2. CONFIGURAÇÃO SUPABASE
-const SUPABASE_CONFIG = {
-    url: 'https://cpoeojhomshckphfxynp.supabase.co',
-    key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNwb2VvamhvbXNoY2twaGZ4eW5wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU4MDg4NzEsImV4cCI6MjA4MTM4NDg3MX0.RoKgWkMmaOZ142ugdn4EeqclgZpDrhKdTneWcj0Dul4'
-};
-
-const supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key);
-
-// Variável global para armazenar os dados originais
 let todosAgendamentos = [];
 
-// ========================================
-// LÓGICA DO ADMIN
-// ========================================
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("login-form").addEventListener("submit", fazerLogin);
+  document.getElementById("btn-atualizar").addEventListener("click", carregarAgendamentos);
+  document.getElementById("btn-logout").addEventListener("click", fazerLogout);
+  document.getElementById("filtro-data").addEventListener("change", aplicarFiltros);
+  document.getElementById("filtro-servico").addEventListener("change", aplicarFiltros);
 
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('✅ Painel Admin carregado');
-    carregarAgendamentos();
+  if (MODO_DEMO || !supabaseClient) {
+    mostrarLogin(
+      "Modo demonstração: configure o Supabase em config.js e aplique " +
+        "supabase/schema.sql para ativar o painel. Nenhum dado é exibido sem login real."
+    );
+    return;
+  }
 
-    // Event Listeners para botões
-    document.getElementById('btn-atualizar').addEventListener('click', carregarAgendamentos);
-    document.getElementById('btn-logout').addEventListener('click', () => {
-        sessionStorage.removeItem('adminLogado');
-        window.location.href = 'index.html';
-    });
-
-    // Event Listeners para filtros
-    document.getElementById('filtro-data').addEventListener('change', aplicarFiltros);
-    document.getElementById('filtro-servico').addEventListener('change', aplicarFiltros);
+  const { data } = await supabaseClient.auth.getSession();
+  if (data && data.session) {
+    await entrarNoPainel();
+  } else {
+    mostrarLogin("");
+  }
 });
 
-async function carregarAgendamentos() {
-    const tbody = document.getElementById('lista-corpo');
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">Carregando...</td></tr>';
-
-    try {
-        const { data, error } = await supabaseClient
-            .from('agendamentos')
-            .select('*')
-            .order('data', { ascending: false })
-            .order('horario', { ascending: false });
-
-        if (error) throw error;
-
-        todosAgendamentos = data || [];
-        
-        console.log('📊 Total de agendamentos:', todosAgendamentos.length);
-        
-        // Popula o select de serviços
-        popularFiltroServicos(todosAgendamentos);
-        
-        document.getElementById('total-records').textContent = todosAgendamentos.length;
-        updateTime();
-        
-        // Renderiza a tabela inicial
-        aplicarFiltros();
-
-    } catch (e) {
-        console.error('❌ Erro ao carregar:', e);
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Erro ao carregar dados: ' + e.message + '</td></tr>';
-    }
+function mostrarLogin(mensagem) {
+  document.getElementById("login-box").hidden = false;
+  document.getElementById("painel-box").hidden = true;
+  const aviso = document.getElementById("login-feedback");
+  aviso.textContent = mensagem || "";
+  aviso.hidden = !mensagem;
 }
 
-// Função para preencher o dropdown de serviços dinamicamente
+function mostrarPainel() {
+  document.getElementById("login-box").hidden = true;
+  document.getElementById("painel-box").hidden = false;
+}
+
+function feedbackPainel(texto, tipo = "info") {
+  const caixa = document.getElementById("painel-feedback");
+  caixa.textContent = texto;
+  caixa.className = "feedback " + tipo;
+  caixa.hidden = !texto;
+}
+
+async function fazerLogin(e) {
+  e.preventDefault();
+  if (!supabaseClient) return;
+  const email = document.getElementById("login-email").value.trim();
+  const senha = document.getElementById("login-senha").value;
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Entrando...";
+  try {
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+    if (error) throw error;
+    document.getElementById("login-senha").value = "";
+    await entrarNoPainel();
+  } catch (erro) {
+    mostrarLogin("E-mail ou senha inválidos. Confira e tente novamente.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+}
+
+async function entrarNoPainel() {
+  // Confere se o usuário está autorizado. A barreira real é o RLS;
+  // esta checagem só evita mostrar um painel vazio para quem não é admin.
+  const { data: userData } = await supabaseClient.auth.getUser();
+  const user = userData ? userData.user : null;
+  if (!user) {
+    mostrarLogin("");
+    return;
+  }
+  const { data: admin, error } = await supabaseClient
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error || !admin) {
+    await supabaseClient.auth.signOut();
+    mostrarLogin(
+      "Este usuário não está autorizado como administrador. " +
+        "Peça para incluírem seu usuário na tabela admin_users (ver README)."
+    );
+    return;
+  }
+  mostrarPainel();
+  feedbackPainel("");
+  await carregarAgendamentos();
+}
+
+async function fazerLogout() {
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  todosAgendamentos = [];
+  mostrarLogin("Você saiu do painel.");
+}
+
+async function carregarAgendamentos() {
+  if (!supabaseClient) return;
+  const tbody = document.getElementById("lista-corpo");
+  tbody.replaceChildren(linhaMensagem("Carregando..."));
+  feedbackPainel("");
+
+  const { data, error } = await supabaseClient
+    .from("agendamentos")
+    .select("id, nome, telefone, servico, data, horario, mensagem, created_at")
+    .order("data", { ascending: false })
+    .order("horario", { ascending: false });
+
+  if (error) {
+    tbody.replaceChildren(linhaMensagem("Erro ao carregar agendamentos."));
+    feedbackPainel(
+      "Não foi possível carregar. Verifique login, políticas RLS e conexão.",
+      "erro"
+    );
+    return;
+  }
+
+  todosAgendamentos = data || [];
+  popularFiltroServicos(todosAgendamentos);
+  document.getElementById("total-records").textContent = String(todosAgendamentos.length);
+  document.getElementById("current-time").textContent =
+    new Date().toLocaleTimeString("pt-BR");
+  aplicarFiltros();
+}
+
+function linhaMensagem(texto) {
+  const tr = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 6;
+  td.style.textAlign = "center";
+  td.style.padding = "30px";
+  td.style.color = "#999";
+  td.textContent = texto;
+  tr.appendChild(td);
+  return tr;
+}
+
 function popularFiltroServicos(dados) {
-    const select = document.getElementById('filtro-servico');
-    const servicosUnicos = [...new Set(dados.map(item => item.servico))].sort();
-    const valorAtual = select.value;
-
-    // Mantém a primeira opção "Todos" e adiciona o resto
-    select.innerHTML = '<option value="">Todos os serviços</option>';
-    
-    servicosUnicos.forEach(servico => {
-        const option = document.createElement('option');
-        option.value = servico;
-        option.textContent = servico;
-        select.appendChild(option);
-    });
-
-    // Tenta restaurar a seleção anterior se ainda existir
-    if (servicosUnicos.includes(valorAtual)) {
-        select.value = valorAtual;
-    }
+  const select = document.getElementById("filtro-servico");
+  const servicos = [...new Set(dados.map((item) => item.servico))].sort();
+  const valorAtual = select.value;
+  select.replaceChildren();
+  const todos = document.createElement("option");
+  todos.value = "";
+  todos.textContent = "Todos os serviços";
+  select.appendChild(todos);
+  servicos.forEach((servico) => {
+    const opcao = document.createElement("option");
+    opcao.value = servico;
+    opcao.textContent = servico;
+    select.appendChild(opcao);
+  });
+  if (servicos.includes(valorAtual)) select.value = valorAtual;
 }
 
 function aplicarFiltros() {
-    const dataFiltro = document.getElementById('filtro-data').value;
-    const servicoFiltro = document.getElementById('filtro-servico').value;
-    
-    const dadosFiltrados = todosAgendamentos.filter(ag => {
-        const matchData = dataFiltro ? ag.data === dataFiltro : true;
-        const matchServico = servicoFiltro ? ag.servico === servicoFiltro : true;
-        return matchData && matchServico;
-    });
+  const dataFiltro = document.getElementById("filtro-data").value;
+  const servicoFiltro = document.getElementById("filtro-servico").value;
+  const filtrados = todosAgendamentos.filter((ag) => {
+    const okData = dataFiltro ? ag.data === dataFiltro : true;
+    const okServico = servicoFiltro ? ag.servico === servicoFiltro : true;
+    return okData && okServico;
+  });
+  renderizarTabela(filtrados);
+}
 
-    renderizarTabela(dadosFiltrados);
+function celula(rotulo, texto) {
+  const td = document.createElement("td");
+  td.dataset.label = rotulo;
+  td.textContent = texto == null ? "" : String(texto);
+  return td;
 }
 
 function renderizarTabela(dados) {
-    const tbody = document.getElementById('lista-corpo');
-    const contadorFiltrado = document.getElementById('contador-filtrado');
-    
-    tbody.innerHTML = '';
-    contadorFiltrado.textContent = dados.length;
+  const tbody = document.getElementById("lista-corpo");
+  document.getElementById("contador-filtrado").textContent = String(dados.length);
+  tbody.replaceChildren();
 
-    if (dados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 30px; color: #999;">Nenhum agendamento encontrado com esses filtros.</td></tr>';
-        return;
+  if (dados.length === 0) {
+    tbody.appendChild(linhaMensagem("Nenhum agendamento encontrado com esses filtros."));
+    return;
+  }
+
+  dados.forEach((ag) => {
+    const tr = document.createElement("tr");
+
+    const tdNome = celula("Nome", "");
+    const forte = document.createElement("strong");
+    forte.textContent = ag.nome || "";
+    tdNome.appendChild(forte);
+    tr.appendChild(tdNome);
+
+    tr.appendChild(celula("Serviço", ag.servico));
+
+    const tdContato = celula("Contato", ag.telefone);
+    const digitos = String(ag.telefone || "").replace(/\D/g, "");
+    if (digitos.length >= 10) {
+      const link = document.createElement("a");
+      link.href = "https://wa.me/55" + digitos;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.className = "btn-whatsapp";
+      link.title = "Abrir WhatsApp";
+      const icone = document.createElement("i");
+      icone.className = "fab fa-whatsapp";
+      link.appendChild(icone);
+      tdContato.append(" ", link);
     }
+    tr.appendChild(tdContato);
 
-    dados.forEach(ag => {
-        const dataObj = new Date(ag.data + 'T00:00:00');
-        const dataF = dataObj.toLocaleDateString('pt-BR');
-        
-        // Formatar telefone para o link do WhatsApp (apenas números)
-        const telefoneLimpo = ag.telefone.replace(/\D/g, '');
-        const linkWhatsapp = `https://wa.me/55${telefoneLimpo}`;
+    const dataF = new Date(ag.data + "T00:00:00").toLocaleDateString("pt-BR");
+    tr.appendChild(celula("Data/Hora", dataF + " às " + String(ag.horario).slice(0, 5)));
+    tr.appendChild(celula("Mensagem", ag.mensagem || "—"));
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td data-label="Nome"><strong>${ag.nome}</strong></td>
-            <td data-label="Serviço">${ag.servico}</td>
-            <td data-label="Contato">
-                ${ag.telefone}
-                <a href="${linkWhatsapp}" target="_blank" class="btn-whatsapp" title="Abrir WhatsApp">
-                    <i class="fab fa-whatsapp"></i>
-                </a>
-            </td>
-            <td data-label="Data/Hora">${dataF} às ${ag.horario}</td>
-            <td data-label="Ações">
-                <button class="btn-delete" onclick="deletarAgendamento(${ag.id})">
-                    <i class="fas fa-trash"></i> Excluir
-                </button>
-            </td>
-        `;
-        tbody.appendChild(tr);
-    });
+    const tdAcoes = document.createElement("td");
+    tdAcoes.dataset.label = "Ações";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-delete";
+    btn.textContent = "Excluir";
+    btn.addEventListener("click", () => confirmarExclusao(btn, ag.id));
+    tdAcoes.appendChild(btn);
+    tr.appendChild(tdAcoes);
+
+    tbody.appendChild(tr);
+  });
 }
 
-// Função Global para o botão onclick funcionar
-window.deletarAgendamento = async function(id) {
-    if (confirm('Tem certeza que deseja excluir este agendamento?')) {
-        try {
-            const { error } = await supabaseClient
-                .from('agendamentos')
-                .delete()
-                .eq('id', id);
-            
-            if (error) throw error;
-            
-            alert('✅ Agendamento excluído com sucesso!');
-            carregarAgendamentos(); // Recarrega tudo
-        } catch (e) {
-            console.error('❌ Erro ao excluir:', e);
-            alert('❌ Erro ao excluir: ' + e.message);
-        }
-    }
+// Confirmação em dois cliques, sem confirm()/alert().
+function confirmarExclusao(btn, id) {
+  if (btn.dataset.confirmando === "sim") {
+    deletarAgendamento(id);
+    return;
+  }
+  btn.dataset.confirmando = "sim";
+  btn.textContent = "Confirmar exclusão?";
+  setTimeout(() => {
+    btn.dataset.confirmando = "";
+    btn.textContent = "Excluir";
+  }, 4000);
 }
 
-function updateTime() {
-    const now = new Date();
-    document.getElementById('current-time').textContent = now.toLocaleTimeString('pt-BR');
+async function deletarAgendamento(id) {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.from("agendamentos").delete().eq("id", id);
+  if (error) {
+    feedbackPainel("Não foi possível excluir. Verifique sua permissão de admin.", "erro");
+    return;
+  }
+  feedbackPainel("Agendamento excluído.", "sucesso");
+  await carregarAgendamentos();
 }

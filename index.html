@@ -32,7 +32,7 @@
     </style>
 </head>
 <body>
-    <a href="https://wa.me/5511967651240" class="whatsapp-float" target="_blank" aria-label="Fale conosco no WhatsApp">
+    <a href="https://wa.me/5511967651240" class="whatsapp-float" target="_blank" rel="noopener" aria-label="Fale conosco no WhatsApp">
         <i class="fab fa-whatsapp"></i>
     </a>
 
@@ -48,7 +48,7 @@
                     <a href="#servicos" class="nav-link">Serviços</a>
                     <a href="#avaliacoes" class="nav-link">Avaliações</a>
 
-                    <a href="https://www.instagram.com/vida_espaco_estetica" target="_blank" class="instagram-nav-btn" style="margin: 0 10px; align-self: center;" title="Instagram">
+                    <a href="https://www.instagram.com/vida_espaco_estetica" target="_blank" rel="noopener" class="instagram-nav-btn" style="margin: 0 10px; align-self: center;" title="Instagram">
                         <i class="fab fa-instagram"></i>
                     </a>
 
@@ -129,8 +129,7 @@
                 
                 <div class="sobre-image">
                     <div class="image-frame">
-                        <img loading="lazy" src="img/equipe.jpg" alt="Nossa Clínica" 
-                             onerror="this.src='https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'">
+                        <img loading="lazy" src="img/equipe.jpg" alt="Nossa Clínica">
                         <div class="image-badge">
                             <i class="fas fa-award"></i>
                             <span>Desde 2014</span>
@@ -153,8 +152,7 @@
             <div class="servicos-grid">
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/limpezapele.jpg" alt="Limpeza de Pele"
-                             onerror="this.src='https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/limpezapele.jpg" alt="Limpeza de Pele">
                         <div class="servico-overlay">
                             <i class="fas fa-spa"></i>
                         </div>
@@ -169,8 +167,7 @@
 
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/massagem.jpg" alt="Massagem Relaxante"
-                             onerror="this.src='https://images.unsplash.com/photo-1544161515-4ab6ce6db874?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/massagem.jpg" alt="Massagem Relaxante">
                         <div class="servico-overlay">
                             <i class="fas fa-hand-sparkles"></i>
                         </div>
@@ -185,8 +182,7 @@
 
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/drenagem.jpg" alt="Drenagem Linfática"
-                             onerror="this.src='https://images.unsplash.com/photo-1600334129128-685c5582fd8d?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/drenagem.jpg" alt="Drenagem Linfática">
                         <div class="servico-overlay">
                             <i class="fas fa-water"></i>
                         </div>
@@ -201,8 +197,7 @@
 
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/endermo.jpg" alt="Endermoterapia"
-                             onerror="this.src='https://images.unsplash.com/photo-1559757175-0eb30cd8c063?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/placeholder-servico.svg" alt="Endermoterapia">
                         <div class="servico-overlay">
                             <i class="fas fa-magic"></i>
                         </div>
@@ -217,8 +212,7 @@
 
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/peeling.jpg" alt="Peeling de Diamante"
-                             onerror="this.src='https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/diamante.jpg" alt="Peeling de Diamante">
                         <div class="servico-overlay">
                             <i class="fas fa-gem"></i>
                         </div>
@@ -233,8 +227,7 @@
 
                 <div class="servico-card">
                     <div class="servico-image">
-                        <img loading="lazy" src="img/depilacao.jpg" alt="Depilação a Laser"
-                             onerror="this.src='https://images.unsplash.com/photo-1522337660859-02fbefca4702?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'">
+                        <img loading="lazy" src="img/laser.jpg" alt="Depilação a Laser">
                         <div class="servico-overlay">
                             <i class="fas fa-bolt"></i>
                         </div>
@@ -310,6 +303,7 @@
                 
                 <div class="contact-form-box">
                     <form id="contactForm">
+                        <div id="form-feedback" class="form-feedback info" role="status" aria-live="polite" hidden></div>
                         <div class="form-group">
                             <label for="name">Nome Completo *</label>
                             <input type="text" id="name" placeholder="Ex: Maria Silva" required>
@@ -384,7 +378,7 @@
                             </iframe>
                         </div>
                         
-                        <a href="https://www.google.com/maps/dir//Rua+Guido+Bonici,+117+-+Jardim+das+Flores,+Osasco+-+SP" target="_blank" class="btn-zap-outline" style="margin-top: 15px; width: 100%; text-align: center;">
+                        <a href="https://www.google.com/maps/dir//Rua+Guido+Bonici,+117+-+Jardim+das+Flores,+Osasco+-+SP" target="_blank" rel="noopener" class="btn-zap-outline" style="margin-top: 15px; width: 100%; text-align: center;">
                             <i class="fas fa-location-arrow"></i> Como chegar
                         </a>
                     </div>
@@ -408,8 +402,8 @@
                         <h3>Vida Espaço Estética</h3>
                     </div>
                     <div class="footer-social">
-                        <a href="https://www.instagram.com/vida_espaco_estetica" class="social-icon" target="_blank"><i class="fab fa-instagram"></i></a>
-                        <a href="https://wa.me/5511967651240" class="social-icon" target="_blank"><i class="fab fa-whatsapp"></i></a>
+                        <a href="https://www.instagram.com/vida_espaco_estetica" class="social-icon" target="_blank" rel="noopener"><i class="fab fa-instagram"></i></a>
+                        <a href="https://wa.me/5511967651240" class="social-icon" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
                     </div>
                 </div>
                 
@@ -432,7 +426,7 @@
             </div>
             
            <div class="footer-bottom">
-                <p>© 2024 Vida Espaço Estética.</p>
+                <p>© Vida Espaço Estética.</p>
                 <div style="margin-top: 10px;">
                     <a href="admin.html" title="Área Restrita" style="color: #666; font-size: 12px; opacity: 0.5; text-decoration: none;">
                         <i class="fas fa-lock"></i> Admin 
@@ -444,6 +438,7 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
     <script src="script.js"></script>
 
 </body>

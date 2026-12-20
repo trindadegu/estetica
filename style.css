@@ -1685,3 +1685,14 @@ select {
     margin-right: 10px;
     font-size: 1.2rem;
 }
+/* Feedback do formulário de agendamento (substitui alert/prompt) */
+.form-feedback {
+    padding: 14px 16px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+.form-feedback.info { background: #fdf0f5; color: #7a4459; border: 1px solid #efc9d8; }
+.form-feedback.sucesso { background: #e6ffed; color: #146c2e; border: 1px solid #a9dfba; }
+.form-feedback.erro { background: #ffeded; color: #a11; border: 1px solid #f3b8b8; }
