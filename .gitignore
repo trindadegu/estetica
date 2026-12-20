@@ -1,19 +1,8 @@
-# Segredos e ambiente local — nunca versionar
-.env
-.env.*
-!.env.example
-config.local.js
-*.key
-*.pem
-
-# Sistema operacional e editores
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Caches e temporários
 node_modules/
-.cache/
-tmp/
+.next/
+out/
+.env
+.env.local
+.env.*.local
 *.log
+.DS_Store

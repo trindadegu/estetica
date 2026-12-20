@@ -1,0 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+body { background: #faf6f1; color: #2e211d; font-family: Inter, system-ui, sans-serif; }
+::selection { background: #f3c9bb; }
