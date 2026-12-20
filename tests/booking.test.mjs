@@ -36,3 +36,47 @@ test("máscara de telefone", () => {
   assert.equal(mascaraTelefone("11999998888"), "(11) 99999-8888");
   assert.equal(mascaraTelefone("1133334444"), "(11) 3333-4444");
 });
+
+import { normalizarOcupados, linkWhatsAppCliente, validarBloqueio } from "../src/lib/booking.mjs";
+
+test("22/12 13:00 ocupado não aparece, inclusive sobreposição por duração", () => {
+  const ocupados = normalizarOcupados([
+    { horario_inicio: "13:00:00", duracao_min: 60 },
+    { inicio: "16:00:00", fim: "17:00:00" }, // bloqueio da equipe
+  ]);
+  const slots = gerarHorarios("2026-12-22", 60, ocupados);
+  assert.ok(!slots.includes("12:30"));
+  assert.ok(!slots.includes("13:00"));
+  assert.ok(!slots.includes("13:30"));
+  assert.ok(slots.includes("12:00")); // termina exatamente às 13:00
+  assert.ok(slots.includes("14:00"));
+  assert.ok(!slots.includes("15:30")); // invadiria bloqueio 16:00–17:00
+  assert.ok(!slots.includes("16:00"));
+  assert.ok(slots.includes("17:00"));
+});
+
+test("normaliza formatos divergentes da RPC sem perder ocupação", () => {
+  assert.deepEqual(normalizarOcupados([{ inicio: "09:00", duracao_min: 45 }]), [
+    { inicioMin: 540, fimMin: 585 },
+  ]);
+  assert.deepEqual(normalizarOcupados(null), []);
+  assert.deepEqual(normalizarOcupados([{ foo: "bar" }]), []);
+});
+
+test("horários passados de hoje não aparecem", () => {
+  const slots = gerarHorarios("2026-12-22", 30, [], 30, {
+    dataISO: "2026-12-22",
+    minutos: 13 * 60 + 5,
+  });
+  assert.equal(slots[0], "13:30");
+});
+
+test("WhatsApp do cliente e validação de bloqueio", () => {
+  assert.match(linkWhatsAppCliente("(11) 99999-8888", "Olá"), /^https:\/\/wa\.me\/5511999998888\?text=/);
+  assert.equal(linkWhatsAppCliente("123"), "");
+  assert.deepEqual(
+    validarBloqueio({ dataISO: "2026-12-22", inicio: "16:00", fim: "17:00", motivo: "Médico" }),
+    [],
+  );
+  assert.ok(validarBloqueio({ dataISO: "2026-12-22", inicio: "17:00", fim: "16:00" }).length);
+});

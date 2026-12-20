@@ -7,21 +7,31 @@ horários existentes.
 
 ## O que tem
 
-- **Site**: hero com foto real, 8 serviços com preço e duração, sobre,
-  benefícios, experiência em 3 passos, galeria, FAQ, localização/horários,
-  CTA de WhatsApp flutuante.
-- **Agendamento**: escolha de serviço → data → horários livres calculados
-  pela **duração** do serviço e pela ocupação real → dados da cliente →
-  registro no Supabase + confirmação pelo WhatsApp. Domingo/segunda
-  fechados; ter–sex 09–18h, sábado 09–16h.
+- **Landing premium**: hero editorial em tela ampla, navegação fixa,
+  faixa de categorias, seções grandes, cards ricos com foto/benefícios/
+  duração/preço, experiência em 4 passos, sobre, galeria editorial, FAQ,
+  CTA final e animações de entrada ao rolar (`Reveal`, respeitando
+  `prefers-reduced-motion`).
+- **Agendamento em 3 passos**: tratamento (pré-selecionado ao vir do card)
+  → dia nos próximos 14 dias/outra data → horários livres → dados.
+  A disponibilidade considera **duração**, agendamentos pendentes/
+  confirmados, **bloqueios da equipe** e horários já passados. Um
+  atendimento das 13:00 às 14:00 remove 12:30, 13:00 e 13:30 para um
+  serviço de 60 min. Se a consulta à agenda falhar, nenhum horário é
+  mostrado como livre.
 - **Painel `/admin`**: login Supabase Auth, métricas (hoje, pendentes,
-  próximos, receita prevista), busca/filtros por status e data,
-  confirmar, concluir, remarcar, cancelar e excluir.
+  próximos, bloqueios, receita prevista), busca/filtros, confirmar,
+  concluir, remarcar, cancelar, excluir e **botão Chamar no WhatsApp**
+  com mensagem pronta por cliente. A equipe também pode **bloquear um
+  horário/período ou o dia inteiro com motivo** (ex.: médico às 16h),
+  listar bloqueios futuros e liberar quando quiser.
 - **Segurança**: cliente anônimo só cria agendamento pendente e consulta
-  horários ocupados (RPC sem dados pessoais). Listagem/edição só para
-  usuário autenticado presente em `admin_users` (RLS). Constraint de
-  exclusão no banco impede sobreposição considerando a duração, mesmo com
-  duas clientes ao mesmo tempo. Nenhuma `service_role` no front-end.
+  ocupação pela RPC `horarios_ocupados` (agendamentos ativos + bloqueios,
+  sem dados pessoais e sem motivo do bloqueio). Listagem/edição/bloqueios
+  só para usuário em `admin_users` (RLS). Exclusion constraints impedem
+  sobreposição de agendamentos e de bloqueios; triggers com lock impedem
+  reservar sobre bloqueio e bloquear sobre agendamento ativo.
+  Nenhuma `service_role` no front-end.
 - **Modo demonstração**: sem variáveis de ambiente o site abre completo,
   o agendamento simula e monta a mensagem de WhatsApp, e o admin explica
   a configuração pendente. Ideal para apresentar e vender antes de conectar.
@@ -40,10 +50,13 @@ npm run build
 ## Conectar o Supabase (funcionamento real)
 
 1. Crie um projeto no Supabase (comece por um de desenvolvimento).
-2. No **SQL Editor**, rode `supabase/schema.sql` inteiro. Ele cria
-   `servicos`, `profissionais`, `agendamentos`, `admin_users`, RLS,
-   RPC `horarios_ocupados` e a constraint anti-conflito, e popula os
-   8 serviços.
+2. No **SQL Editor**, rode `supabase/schema.sql` inteiro. Ele é
+   **idempotente/migração segura**: preserva agendamentos existentes,
+   cria/atualiza `servicos`, `profissionais`, `agendamentos`,
+   `bloqueios_agenda`, `admin_users`, RLS, RPC `horarios_ocupados`,
+   constraints/triggers anti-conflito e popula os 8 serviços. Também
+   alinha instalações em que `servicos.id` é `uuid` e o site usa
+   `servicos.slug` como identificador público.
 3. Em **Authentication → Users**, crie o usuário admin (e-mail/senha).
 4. No SQL Editor, autorize esse usuário:
 
@@ -106,11 +119,12 @@ npm run build
 ```
 src/app/page.tsx        site (hero, serviços, sobre, galeria, FAQ)
 src/app/admin/page.tsx  painel da equipe
-src/components/Booking.tsx  fluxo de agendamento
+src/components/Booking.tsx  agendamento em 3 passos
+src/components/Reveal.tsx   animações de entrada acessíveis
 src/lib/data.ts         clínica, serviços, preços
 src/lib/booking.mjs     regras de horário/conflito (testadas)
 src/lib/supabase.ts     cliente Supabase / modo demonstração
-supabase/schema.sql     tabelas, RLS, RPC, anti-conflito
+supabase/schema.sql     schema + migração idempotente, bloqueios, RLS/RPC
 tests/booking.test.mjs  testes das regras
 public/img/             fotos reaproveitadas do site atual
 ```

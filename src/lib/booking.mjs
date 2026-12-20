@@ -23,14 +23,51 @@ export function conflita(inicioMin, duracaoMin, ocupados) {
   return ocupados.some((o) => inicioMin < o.fimMin && o.inicioMin < fim);
 }
 
-export function gerarHorarios(dataISO, duracaoMin, ocupados = [], passoMin = 30) {
+export function gerarHorarios(dataISO, duracaoMin, ocupados = [], passoMin = 30, agora = null) {
   const func = horarioFuncionamento(dataISO);
   if (!func) return [];
   const slots = [];
   for (let t = func.abre; t + duracaoMin <= func.fecha; t += passoMin) {
+    if (agora && dataISO === agora.dataISO && t <= agora.minutos) continue;
     if (!conflita(t, duracaoMin, ocupados)) slots.push(hhmm(t));
   }
   return slots;
+}
+
+// Aceita os formatos já usados pela RPC em produção e pelo schema:
+// { inicio, fim }, { horario_inicio, duracao_min } e { inicio, duracao_min }.
+// Isso evita que um agendamento existente reapareça como livre por divergência
+// de nomes de campos entre banco e interface.
+export function normalizarOcupados(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const inicioRaw = row.inicio ?? row.horario_inicio ?? row.inicioMin;
+    const inicioMin = typeof inicioRaw === "number" ? inicioRaw : inicioRaw ? minutos(String(inicioRaw).slice(0, 5)) : NaN;
+    if (!Number.isFinite(inicioMin)) return [];
+    let fimMin = NaN;
+    if (typeof row.fimMin === "number") fimMin = row.fimMin;
+    else if (row.fim) fimMin = minutos(String(row.fim).slice(0, 5));
+    else if (Number(row.duracao_min) > 0) fimMin = inicioMin + Number(row.duracao_min);
+    if (!Number.isFinite(fimMin) || fimMin <= inicioMin) return [];
+    return [{ inicioMin, fimMin }];
+  });
+}
+
+export function linkWhatsAppCliente(telefone, mensagem = "") {
+  let digitos = String(telefone || "").replace(/\D/g, "");
+  if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`;
+  if (digitos.length < 12) return "";
+  return `https://wa.me/${digitos}${mensagem ? `?text=${encodeURIComponent(mensagem)}` : ""}`;
+}
+
+export function validarBloqueio({ dataISO, inicio, fim, motivo }) {
+  const erros = [];
+  if (!dataISO) erros.push("Selecione a data do bloqueio.");
+  if (!inicio || !fim) erros.push("Informe início e fim do bloqueio.");
+  else if (minutos(fim) <= minutos(inicio)) erros.push("O fim do bloqueio deve ser depois do início.");
+  if (motivo && motivo.trim().length > 160) erros.push("O motivo deve ter no máximo 160 caracteres.");
+  return erros;
 }
 
 export function validarAgendamento({ nome, telefone, servicoId, dataISO, horario }) {
